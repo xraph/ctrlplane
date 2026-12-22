@@ -30,8 +30,8 @@ func newTenantAccessFixture(t *testing.T) *tenantAccessFixture {
 	f := &tenantAccessFixture{
 		svc:    admin.NewService(s, s, s, s, provider.NewRegistry(), event.NewInMemoryBus(), &auth.NoopProvider{}),
 		store:  s,
-		target: &admin.Tenant{Entity: ctrlplane.NewEntity(id.PrefixTenant), Name: "Target", Slug: "target", Plan: "free"},
-		other:  &admin.Tenant{Entity: ctrlplane.NewEntity(id.PrefixTenant), Name: "Other", Slug: "other", Plan: "free"},
+		target: &admin.Tenant{Entity: ctrlplane.NewEntity(id.PrefixTenant), Name: "Target", Slug: "target", ExternalID: "org-target", Plan: "free"},
+		other:  &admin.Tenant{Entity: ctrlplane.NewEntity(id.PrefixTenant), Name: "Other", Slug: "other", ExternalID: "org-other", Plan: "free"},
 	}
 
 	for _, tenant := range []*admin.Tenant{f.target, f.other} {
@@ -103,6 +103,51 @@ func TestGetTenantRefusalDoesNotRevealExistence(t *testing.T) {
 	_, err := f.svc.GetTenant(ctx, id.New(id.PrefixTenant).String())
 	if !errors.Is(err, ctrlplane.ErrForbidden) {
 		t.Fatalf("missing tenant: got %v, want ErrForbidden", err)
+	}
+}
+
+func TestGetTenantByExternalIDAccess(t *testing.T) {
+	f := newTenantAccessFixture(t)
+
+	callers := append(f.callers(),
+		// Some auth providers put the external organization ID in the claims.
+		// Those members still resolve their own tenant, and only their own.
+		tenantCaller{"own organization", &auth.Claims{SubjectID: "alice", TenantID: "org-target"}, nil},
+		tenantCaller{"another organization", &auth.Claims{SubjectID: "mallory", TenantID: "org-other"}, ctrlplane.ErrForbidden},
+	)
+
+	for _, tc := range callers {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := f.svc.GetTenantByExternalID(claimsContext(t, tc.claims), "org-target")
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("GetTenantByExternalID: got error %v, want %v", err, tc.want)
+			}
+
+			if tc.want != nil && got != nil {
+				t.Fatalf("GetTenantByExternalID returned a refused record: %+v", got)
+			}
+
+			if tc.want == nil && got.ID != f.target.ID {
+				t.Fatalf("GetTenantByExternalID returned %s, want %s", got.ID, f.target.ID)
+			}
+		})
+	}
+}
+
+// Only callers who may see the tenant learn that an external ID is unused.
+func TestGetTenantByExternalIDMissing(t *testing.T) {
+	f := newTenantAccessFixture(t)
+
+	for _, tc := range []tenantCaller{
+		{"system admin", adminClaims(), ctrlplane.ErrNotFound},
+		{"organization without a tenant yet", &auth.Claims{SubjectID: "new", TenantID: "org-missing"}, ctrlplane.ErrNotFound},
+		{"another tenant", &auth.Claims{SubjectID: "mallory", TenantID: f.other.ID.String()}, ctrlplane.ErrForbidden},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := f.svc.GetTenantByExternalID(claimsContext(t, tc.claims), "org-missing"); !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+		})
 	}
 }
 

@@ -2,6 +2,7 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -155,19 +156,29 @@ func (s *service) GetTenant(ctx context.Context, tenantID string) (*Tenant, erro
 	return tenant, nil
 }
 
-// GetTenantByExternalID returns a tenant by its ExternalID. Unlike
-// GetTenant, any authenticated caller may resolve a tenant they hold
-// the external key for; the upstream system that issued
-// the key is the gatekeeper.
+// GetTenantByExternalID returns a tenant by its ExternalID to its own members
+// and system admins. A member's claims carry either the tenant ID or, when the
+// auth provider works in external organization IDs, the ExternalID itself.
 func (s *service) GetTenantByExternalID(ctx context.Context, externalID string) (*Tenant, error) {
-	_, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get tenant by external id: %w", err)
 	}
 
+	mayLookUp := claims.IsSystemAdmin() || claims.TenantID == externalID
+
 	tenant, err := s.store.GetTenantByExternalID(ctx, externalID)
 	if err != nil {
+		// An outsider must not learn which external IDs are in use.
+		if !mayLookUp && errors.Is(err, ctrlplane.ErrNotFound) {
+			err = ctrlplane.ErrForbidden
+		}
+
 		return nil, fmt.Errorf("get tenant by external id: %w", err)
+	}
+
+	if !mayLookUp && claims.TenantID != tenant.ID.String() {
+		return nil, fmt.Errorf("get tenant by external id: %w", ctrlplane.ErrForbidden)
 	}
 
 	return tenant, nil

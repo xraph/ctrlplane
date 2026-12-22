@@ -29,9 +29,9 @@ func (ts *TestServer) AdminContext() context.Context {
 }
 
 // UserContext returns a context carrying vanilla user Claims —
-// authenticated, not admin, and in no tenant. For methods open to any
-// signed-in caller (GetTenantByExternalID); tenant-scoped methods such as
-// GetTenant refuse it.
+// authenticated, not admin, and in no tenant. Tenant-scoped methods such
+// as GetTenant refuse it, so use it to test refusals or methods open to
+// any signed-in caller (ListProviders).
 //
 // subjectID may be empty; the helper substitutes a stable test value
 // so a missing argument doesn't silently produce empty audit rows.
@@ -93,7 +93,7 @@ func (ts *TestServer) SeedTenantWithQuota(t *testing.T, name, externalID, plan s
 func (ts *TestServer) MustGetTenantByExternalID(t *testing.T, externalID string) *admin.Tenant {
 	t.Helper()
 
-	got, err := ts.CP.Admin.GetTenantByExternalID(ts.UserContext(""), externalID)
+	got, err := ts.CP.Admin.GetTenantByExternalID(ts.AdminContext(), externalID)
 	if err != nil {
 		t.Fatalf("ctrlplanetest: get tenant by external id %q: %v", externalID, err)
 	}

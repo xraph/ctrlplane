@@ -8,7 +8,7 @@
 //
 //	cp := ctrlplanetest.NewServer(t)
 //	tenant := cp.SeedTenant(t, "Acme", "org-acme", "free")
-//	got, err := cp.CP.Admin.GetTenantByExternalID(cp.UserContext("u1"), "org-acme")
+//	got, err := cp.CP.Admin.GetTenantByExternalID(cp.AdminContext(), "org-acme")
 //
 // Tests that need an HTTP surface (e.g. cross-service e2e) can opt
 // into one via WithHTTPAPI() — currently a no-op placeholder reserved

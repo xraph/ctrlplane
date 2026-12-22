@@ -34,7 +34,7 @@ func TestSeedTenant_roundtrips(t *testing.T) {
 	ts := testutil.NewServer(t)
 	tenant := ts.SeedTenant(t, "Acme", "org-acme", "pro")
 
-	got, err := ts.CP.Admin.GetTenantByExternalID(ts.UserContext(""), "org-acme")
+	got, err := ts.CP.Admin.GetTenantByExternalID(ts.AdminContext(), "org-acme")
 	if err != nil {
 		t.Fatalf("get: %v", err)
 	}

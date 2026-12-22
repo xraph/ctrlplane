@@ -17,7 +17,8 @@ type Service interface {
 	// GetTenantByExternalID returns a tenant by its ExternalID — the
 	// foreign-key field that callers use to link a ctrlplane tenant to
 	// an entity in another system (e.g. an Authsome organization).
-	// Returns ErrNotFound when no tenant carries the given external ID.
+	// Callers outside the tenant need system:admin. Returns ErrNotFound
+	// when no tenant carries the given external ID.
 	GetTenantByExternalID(ctx context.Context, externalID string) (*Tenant, error)
 
 	// ListTenants returns tenants with optional filtering.
