@@ -5,17 +5,35 @@ import (
 
 	"github.com/xraph/ctrlplane/admin"
 	"github.com/xraph/ctrlplane/id"
-	"github.com/xraph/ctrlplane/instance"
 	"github.com/xraph/ctrlplane/provider"
+	"github.com/xraph/ctrlplane/vars"
 )
+
+// Do not embed a service struct in a request here. Forge reads the body only
+// when the request struct itself has a field with a json tag; it does not look
+// inside embedded structs, so their fields would silently stay empty. Repeat
+// the fields and map them in the handler, or, when nothing comes from the
+// path, define the request as the service type.
 
 // ---------------------------------------------------------------------------
 // Instance requests
 // ---------------------------------------------------------------------------
 
 // CreateInstanceRequest binds the body for POST /v1/instances.
+//
+// Source is a pointer because its type field is required: as a plain struct
+// it would be validated, and refused, when the caller sends services instead.
 type CreateInstanceRequest struct {
-	instance.CreateRequest
+	Name           string                     `description:"Instance name"                                  json:"name"                      validate:"required"`
+	DatacenterID   id.ID                      `description:"Datacenter to place the instance in"            json:"datacenter_id,omitzero"`
+	ProviderName   string                     `description:"Provider to use when no datacenter is given"    json:"provider_name,omitempty"`
+	Region         string                     `description:"Provider region"                                json:"region,omitempty"`
+	Kind           provider.WorkloadKind      `description:"Workload kind"                                  json:"kind,omitempty"`
+	Services       []provider.ServiceSpec     `description:"Services to run"                                json:"services,omitempty"`
+	Labels         map[string]string          `description:"Instance labels"                                json:"labels,omitempty"`
+	Source         *provider.DeploymentSource `description:"Deployment source, when not a list of services" json:"source,omitempty"`
+	Variables      []vars.Definition          `description:"Variables the source declares"                  json:"variables,omitempty"`
+	VariableValues map[string]any             `description:"Values for the declared variables"              json:"variable_values,omitempty"`
 }
 
 // ListInstancesRequest binds query parameters for GET /v1/instances.
@@ -34,9 +52,10 @@ type GetInstanceRequest struct {
 
 // UpdateInstanceRequest binds path + body for PATCH /v1/instances/:instanceId.
 type UpdateInstanceRequest struct {
-	instance.UpdateRequest
-
-	InstanceID id.ID `description:"Instance identifier" path:"instanceId"`
+	InstanceID id.ID                  `description:"Instance identifier"       path:"instanceId"`
+	Name       *string                `description:"Instance name"             json:"name,omitempty"`
+	Services   []provider.ServiceSpec `description:"Replaces the service list" json:"services,omitempty"`
+	Labels     map[string]string      `description:"Replaces the labels"       json:"labels,omitempty"`
 }
 
 // DeleteInstanceRequest binds the path for DELETE /v1/instances/:instanceId.
@@ -51,9 +70,10 @@ type InstanceActionRequest struct {
 
 // ScaleInstanceRequest binds path + body for POST /v1/instances/:instanceId/scale.
 type ScaleInstanceRequest struct {
-	instance.ScaleRequest
-
 	InstanceID id.ID `description:"Instance identifier" path:"instanceId"`
+	CPUMillis  *int  `description:"CPU in millicores"   json:"cpu_millis,omitempty"`
+	MemoryMB   *int  `description:"Memory in megabytes" json:"memory_mb,omitempty"`
+	Replicas   *int  `description:"Replica count"       json:"replicas,omitempty"`
 }
 
 // SuspendInstanceRequest binds path + body for POST /v1/instances/:instanceId/suspend.
@@ -271,9 +291,7 @@ type DeleteSecretRequest struct {
 type EmptyRequest struct{}
 
 // CreateTenantAPIRequest binds the body for POST /v1/admin/tenants.
-type CreateTenantAPIRequest struct {
-	admin.CreateTenantRequest
-}
+type CreateTenantAPIRequest admin.CreateTenantRequest
 
 // ListTenantsAPIRequest binds query parameters for GET /v1/admin/tenants.
 type ListTenantsAPIRequest struct {
@@ -289,9 +307,10 @@ type TenantPathRequest struct {
 
 // UpdateTenantAPIRequest binds path + body for PATCH /v1/admin/tenants/:tenantId.
 type UpdateTenantAPIRequest struct {
-	admin.UpdateTenantRequest
-
-	TenantID string `description:"Tenant identifier" path:"tenantId"`
+	TenantID string            `description:"Tenant identifier"         path:"tenantId"`
+	Name     *string           `description:"Tenant name"               json:"name,omitempty"`
+	Plan     *string           `description:"Plan (system admins only)" json:"plan,omitempty"`
+	Metadata map[string]string `description:"Replaces the metadata"     json:"metadata,omitempty"`
 }
 
 // SuspendTenantAPIRequest binds path + body for POST /v1/admin/tenants/:tenantId/suspend.
@@ -302,15 +321,17 @@ type SuspendTenantAPIRequest struct {
 
 // SetQuotaAPIRequest binds path + body for PUT /v1/admin/tenants/:tenantId/quota.
 type SetQuotaAPIRequest struct {
-	admin.Quota
-
-	TenantID string `description:"Tenant identifier" path:"tenantId"`
+	TenantID     string `description:"Tenant identifier"         path:"tenantId"`
+	MaxInstances int    `description:"Instance limit"            json:"max_instances"`
+	MaxCPUMillis int    `description:"CPU limit in millicores"   json:"max_cpu_millis"`
+	MaxMemoryMB  int    `description:"Memory limit in megabytes" json:"max_memory_mb"`
+	MaxDiskMB    int    `description:"Disk limit in megabytes"   json:"max_disk_mb"`
+	MaxDomains   int    `description:"Domain limit"              json:"max_domains"`
+	MaxSecrets   int    `description:"Secret limit"              json:"max_secrets"`
 }
 
 // QueryAuditLogAPIRequest binds the body for POST /v1/admin/audit.
-type QueryAuditLogAPIRequest struct {
-	admin.AuditQuery
-}
+type QueryAuditLogAPIRequest admin.AuditQuery
 
 // ---------------------------------------------------------------------------
 // Compile-time assertions to keep provider import used.

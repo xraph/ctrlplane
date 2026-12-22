@@ -24,16 +24,21 @@ POST /v1/instances
 Content-Type: application/json
 
 {
-  "tenant_id": "ten_...",
   "name": "api-server",
-  "image": "myapp:v1.0",
   "provider_name": "docker",
-  "resources": { "cpu_millis": 500, "memory_mb": 256 },
-  "ports": [{ "container_port": 8080, "protocol": "tcp" }],
-  "env": { "NODE_ENV": "production" },
+  "services": [
+    {
+      "name": "api",
+      "image": "myapp:v1.0",
+      "resources": { "cpu_millis": 500, "memory_mb": 256, "replicas": 1 },
+      "env": { "NODE_ENV": "production" }
+    }
+  ],
   "labels": { "team": "platform" }
 }
 ```
+
+The instance is created in the caller's tenant. Send `source` instead of `services` for other deployment types.
 
 **Response:** `201 Created` with the full instance object.
 
@@ -86,9 +91,13 @@ POST /v1/instances/{instanceID}/scale
 Content-Type: application/json
 
 {
-  "resources": { "cpu_millis": 2000, "memory_mb": 1024 }
+  "cpu_millis": 2000,
+  "memory_mb": 1024,
+  "replicas": 3
 }
 ```
+
+Fields you leave out keep their current value.
 
 ### Suspend / Unsuspend
 
@@ -194,6 +203,8 @@ Returns aggregate health across all checks.
 GET /v1/instances/{instanceID}/health/checks
 ```
 
+Returns a JSON array. So do the metrics, logs, traces, domains, routes and secrets lists below. An empty list is `[]`, and an instance in another tenant is a `404`.
+
 ### Run check manually
 
 ```http
@@ -211,19 +222,19 @@ DELETE /v1/health/checks/{checkID}
 ### Get metrics
 
 ```http
-GET /v1/instances/{instanceID}/metrics?name=http_requests_total&since=2024-01-01T00:00:00Z
+GET /v1/instances/{instanceID}/metrics
 ```
 
 ### Get logs
 
 ```http
-GET /v1/instances/{instanceID}/logs?level=error&limit=50
+GET /v1/instances/{instanceID}/logs
 ```
 
 ### Get traces
 
 ```http
-GET /v1/instances/{instanceID}/traces?limit=20
+GET /v1/instances/{instanceID}/traces
 ```
 
 ### Get resources
@@ -288,6 +299,12 @@ Content-Type: application/json
 }
 ```
 
+### List routes
+
+```http
+GET /v1/instances/{instanceID}/routes
+```
+
 ### Update route
 
 ```http
@@ -343,6 +360,8 @@ GET /v1/admin/stats
 GET /v1/admin/providers
 ```
 
+Needs `system:admin`. Returns a JSON array.
+
 ### Create tenant
 
 ```http
@@ -351,10 +370,11 @@ Content-Type: application/json
 
 {
   "name": "Acme Corp",
-  "slug": "acme",
   "plan": "pro"
 }
 ```
+
+Needs `system:admin`. The slug is made from the name.
 
 ### List tenants
 
@@ -370,6 +390,8 @@ PATCH  /v1/admin/tenants/{tenantID}
 DELETE /v1/admin/tenants/{tenantID}
 ```
 
+`PATCH` takes `name`, `plan` and `metadata`. Members can change the name and metadata of their own tenant; changing the plan needs `system:admin`.
+
 ### Suspend / Unsuspend tenant
 
 ```http
@@ -384,11 +406,34 @@ GET /v1/admin/tenants/{tenantID}/quota
 PUT /v1/admin/tenants/{tenantID}/quota
 ```
 
+`PUT` replaces the whole quota, so a limit you leave out is saved as `0`:
+
+```json
+{
+  "max_instances": 10,
+  "max_cpu_millis": 8000,
+  "max_memory_mb": 16384,
+  "max_disk_mb": 102400,
+  "max_domains": 5,
+  "max_secrets": 50
+}
+```
+
 ### Query audit log
 
 ```http
-GET /v1/admin/audit?tenant_id=...&resource=instance&action=create&limit=50
+POST /v1/admin/audit
+Content-Type: application/json
+
+{
+  "resource": "instance",
+  "action": "create",
+  "since": "2026-01-01T00:00:00Z",
+  "limit": 50
+}
 ```
+
+Every field is optional. System admins can also filter by `tenant_id`; other callers see only their own tenant.
 
 ## Error responses
 

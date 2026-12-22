@@ -33,13 +33,17 @@ func (a *API) setSecret(ctx forge.Context, req *SetSecretAPIRequest) (*secrets.S
 }
 
 // listSecrets handles GET /v1/instances/:instanceId/secrets.
-func (a *API) listSecrets(ctx forge.Context, req *ListSecretsRequest) ([]secrets.Secret, error) {
-	list, err := a.cp.Secrets.List(ctx.Context(), req.InstanceID)
+func (a *API) listSecrets(ctx forge.Context, req *ListSecretsRequest) (*[]secrets.Secret, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
+	items, err := a.cp.Secrets.List(ctx.Context(), req.InstanceID)
 	if err != nil {
 		return nil, mapError(err)
 	}
 
-	return list, nil
+	return list(items), nil
 }
 
 // deleteSecret handles DELETE /v1/instances/:instanceId/secrets/:key.

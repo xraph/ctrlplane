@@ -7,7 +7,11 @@ import (
 )
 
 // queryMetrics handles GET /v1/instances/:instanceId/metrics.
-func (a *API) queryMetrics(ctx forge.Context, req *InstanceTelemetryRequest) ([]telemetry.Metric, error) {
+func (a *API) queryMetrics(ctx forge.Context, req *InstanceTelemetryRequest) (*[]telemetry.Metric, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	q := telemetry.MetricQuery{
 		InstanceID: req.InstanceID,
 	}
@@ -17,11 +21,15 @@ func (a *API) queryMetrics(ctx forge.Context, req *InstanceTelemetryRequest) ([]
 		return nil, mapError(err)
 	}
 
-	return metrics, nil
+	return list(metrics), nil
 }
 
 // queryLogs handles GET /v1/instances/:instanceId/logs.
-func (a *API) queryLogs(ctx forge.Context, req *InstanceTelemetryRequest) ([]telemetry.LogEntry, error) {
+func (a *API) queryLogs(ctx forge.Context, req *InstanceTelemetryRequest) (*[]telemetry.LogEntry, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	q := telemetry.LogQuery{
 		InstanceID: req.InstanceID,
 	}
@@ -31,11 +39,15 @@ func (a *API) queryLogs(ctx forge.Context, req *InstanceTelemetryRequest) ([]tel
 		return nil, mapError(err)
 	}
 
-	return logs, nil
+	return list(logs), nil
 }
 
 // queryTraces handles GET /v1/instances/:instanceId/traces.
-func (a *API) queryTraces(ctx forge.Context, req *InstanceTelemetryRequest) ([]telemetry.Trace, error) {
+func (a *API) queryTraces(ctx forge.Context, req *InstanceTelemetryRequest) (*[]telemetry.Trace, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	q := telemetry.TraceQuery{
 		InstanceID: req.InstanceID,
 	}
@@ -45,7 +57,7 @@ func (a *API) queryTraces(ctx forge.Context, req *InstanceTelemetryRequest) ([]t
 		return nil, mapError(err)
 	}
 
-	return traces, nil
+	return list(traces), nil
 }
 
 // getResources handles GET /v1/instances/:instanceId/resources.
