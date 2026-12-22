@@ -21,8 +21,8 @@ jobs:
   ci:
     uses: xraph/workflows/.github/workflows/go-ci.yml@v1
     with:
-      go-versions: '["1.26.9"]'
-      primary-go-version: "1.26.9"
+      go-versions: '["1.26.12"]'
+      primary-go-version: "1.26.12"
       os: '["ubuntu-latest"]'
       govulncheck-version: "v1.6.0"
     secrets:
@@ -32,7 +32,7 @@ jobs:
     name: Complete Go dependency security
     runs-on: ubuntu-latest
     env:
-      GOTOOLCHAIN: go1.26.9
+      GOTOOLCHAIN: go1.26.12
       GOWORK: "off"
     steps:
       - name: Checkout
@@ -40,13 +40,13 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.9"
+          go-version: "1.26.12"
           cache: true
           cache-dependency-path: go.sum
       - name: Inventory standalone module and executable graphs
         run: |
           mkdir -p dependency-evidence
-          test "$(go env GOVERSION)" = go1.26.9
+          test "$(go env GOVERSION)" = go1.26.12
           test "$(go env GOWORK)" = off
           git ls-files '*go.mod' '*go.work*' > dependency-evidence/tracked-modules.txt
           python3 -c 'from pathlib import Path; assert Path("dependency-evidence/tracked-modules.txt").read_text().splitlines() == ["go.mod", "qualification/oldb23a/go.mod", "qualification/olde627/go.mod"]'
@@ -119,7 +119,7 @@ jobs:
           identity = json.loads(Path("../../dependency-evidence/olde627-identity.json").read_text())
           assert identity["schema_version"] == "1"
           assert identity["module"] == "github.com/xraph/ctrlplane"
-          assert identity["go_version"] == "go1.26.9"
+          assert identity["go_version"] == "go1.26.12"
           assert identity["version"] == "v1.7.1-0.20261011163110-e627f3173e76"
           assert identity["sum"] == "h1:CUOpUx7/ESFCdNZTGETIikEEAJPyq+iU0PDkr0/HfXU="
           assert not identity["replaced"]
@@ -197,7 +197,7 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     env:
-      GOTOOLCHAIN: go1.26.9
+      GOTOOLCHAIN: go1.26.12
       GOWORK: "off"
       CTRLPLANE_TEST_POSTGRES_DSN: postgres://ctrlplane_test:ctrlplane_local_test@127.0.0.1:5432/ctrlplane_test?sslmode=disable
       CTRLPLANE_TEST_MONGO_URI: mongodb://127.0.0.1:27017
@@ -207,7 +207,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v6
         with:
-          go-version: "1.26.9"
+          go-version: "1.26.12"
           cache: true
           cache-dependency-path: go.sum
       - name: Build pinned writers for exclusion qualification
@@ -437,7 +437,7 @@ jobs:
     name: Format
     runs-on: ubuntu-latest
     env:
-      GOTOOLCHAIN: go1.26.9
+      GOTOOLCHAIN: go1.26.12
       GOWORK: "off"
 
     steps:

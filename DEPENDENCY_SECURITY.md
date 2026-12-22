@@ -2,15 +2,15 @@
 
 Use Node 22.23.3 and pnpm 10.34.6 for the docs app. CI installs the frozen lockfile, audits the complete graph, checks types and lint warnings, and builds the production site.
 
-The October 10, 2026 docs checkpoint selects Next 16.3.8, Fumadocs core/UI 16.8.5, MDX 14.3.2 and PostCSS 8.5.29. React 19.2.4 and Tailwind 4.1.18 remain unchanged. The resolved graph contains 372 dependencies and the full pnpm audit reports zero advisories. Removed packages include image-size, path-to-regexp and postcss-selector-parser.
+The December 22, 2026 docs checkpoint selects Next 16.4.5, Fumadocs core/UI 16.8.5, MDX 14.3.2 and PostCSS 8.5.29. React 19.2.4 and Tailwind 4.1.18 remain unchanged. The lockfile also moves zod to 4.6.7, semver to 7.8.6 and parse5 to 8.1.1. The resolved graph contains 372 dependencies and the full pnpm audit reports zero advisories. Removed packages include image-size, path-to-regexp and postcss-selector-parser.
 
 Keep the `mdast-util-to-markdown` 2.1.2 override while this Fumadocs family wraps Markdown handlers. Version 2.2.0 recurses with those handlers in the reviewed sibling app. Remove the override when upstream changes the handlers and you can verify both processed Markdown routes and the full audit without it. This pin handles compatibility; it does not exclude security findings.
 
 Production checks cover search, sidebar and relative Markdown links at desktop and narrow widths, processed Markdown, Open Graph PNG output, and missing-page responses. The Tailwind logical inset aliases are checked with positive, negative and fractional values in both text directions. The existing favicon 404 and unset metadataBase warning remain.
 
-Use Go 1.26.9 with `GOWORK=off` and no module replacements. The supported Docker SDK uses `github.com/moby/moby/client` 0.6.2 and `github.com/moby/moby/api` 1.56.1. Helm remains on its maintained 3.22.0 family with Kubernetes modules 0.37.1 and ORAS 2.6.2. The legacy Docker and containerd daemon modules are absent from the resolved application graph.
+Use Go 1.26.12 with `GOWORK=off` and no module replacements. The supported Docker SDK uses `github.com/moby/moby/client` 0.6.2 and `github.com/moby/moby/api` 1.56.1. Helm remains on its maintained 3.22.0 family with Kubernetes modules 0.37.1 and ORAS 2.6.2. The legacy Docker and containerd daemon modules are absent from the resolved application graph.
 
-CI blocks called vulnerable symbols and retains the complete import/test, program and actual binary scanner output. It also records module replacements, package graphs and binary build metadata. `GO-2026-5932` remains a module-level finding in `golang.org/x/crypto` 0.57.0, with no published fix. The affected OpenPGP packages are absent from the imported and compiled graphs; Helm uses ProtonMail OpenPGP instead. Keep the finding visible when you change dependencies or imports.
+CI blocks called vulnerable symbols and retains the complete import/test, program and actual binary scanner output. It also records module replacements, package graphs and binary build metadata. On December 22, 2026 the source and binary scans report no findings for the application or the two `qualification` executables. `GO-2026-5932` no longer appears, because `golang.org/x/crypto` moved to 0.60.0. Keep the deprecated OpenPGP packages out of the imported graph; Helm uses ProtonMail OpenPGP instead.
 
 The Docker client negotiates API versions lazily on ordinary requests. Its explicit Ping negotiation rejects versions below 1.40, but ordinary request construction ignores that negotiation error and can send API 1.56. This is not a client-side minimum-version gate. Environment API overrides and explicit host precedence are preserved, and health Ping checks reachability without negotiation.
 

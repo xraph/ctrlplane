@@ -3,9 +3,9 @@
 You can build this child independently from the current Ctrlplane checkout:
 
 ```sh
-GOWORK=off GOTOOLCHAIN=go1.26.9 go mod verify
-GOWORK=off GOTOOLCHAIN=go1.26.9 make f l test
-GOWORK=off GOTOOLCHAIN=go1.26.9 go build -o /tmp/ctrlplane-olde627 .
+GOWORK=off GOTOOLCHAIN=go1.26.12 go mod verify
+GOWORK=off GOTOOLCHAIN=go1.26.12 make f l test
+GOWORK=off GOTOOLCHAIN=go1.26.12 go build -o /tmp/ctrlplane-olde627 .
 /tmp/ctrlplane-olde627 identity
 ```
 
@@ -23,7 +23,7 @@ this binary:
 CTRLPLANE_TEST_POSTGRES_DSN='postgres://test_admin@localhost/test?sslmode=disable' \
 CTRLPLANE_OLD_E627_BINARY=/tmp/ctrlplane-olde627 \
 CTRLPLANE_WRITER_EXCLUSION_REQUIRED=1 \
-GOWORK=off GOTOOLCHAIN=go1.26.9 \
+GOWORK=off GOTOOLCHAIN=go1.26.12 \
 go test -race ./store -run '^TestWriterExclusionActualOldE627Desired$' -count=1 -v
 ```
 

@@ -14,8 +14,11 @@ These calls checked that the caller was signed in, or checked nothing, but not t
 - `workload` and `instance`: reads by a caller with no tenant and no `system:admin` return `ErrForbidden`. Before, every workload store, and the Mongo instance store, treated the empty tenant as all tenants.
 - HTTP: `/v1/instances/{id}/usage`, `/usage/range`, `/usage/stream` and `/health/stream` check that the caller's tenant owns the instance. So do the routes that add a domain, route, health check or secret to an instance.
 
+- Dependencies: Go 1.26.12, `golang.org/x/net` 0.64.0, OpenTelemetry 1.47.0, `klauspost/compress` 1.20.2 and `gobwas/ws` 1.6.0. They clear the 11 advisories that `govulncheck` found in code Ctrlplane calls.
+
 ### Upgrading
 
+- Building needs Go 1.26.12 or later.
 - The tenant in the claims must be the Ctrlplane tenant ID. If your `auth.Provider` puts an external organization ID there, members can no longer call `GetTenant` or `GetQuota` for themselves. They can still resolve their own tenant with `GetTenantByExternalID`; for the rest, call as a system admin.
 - Services that look up tenants on behalf of users with `GetTenantByExternalID` must check membership themselves and call as a system admin.
 - Set `TenantID` on the telemetry you push. Rows without it are visible to system admins only.
