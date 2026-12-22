@@ -59,6 +59,11 @@ tenantID := claims.TenantID
 
 Service implementations pull the tenant ID from claims and pass it to the store. A service never operates on data outside the caller's tenant.
 
+Two helpers in `auth` cover the cases a store filter cannot:
+
+- `auth.RequireTenantAccess(ctx, tenantID)` admits members of that tenant and system admins.
+- `auth.RequireTenantScope(ctx)` refuses a caller who has neither a tenant nor `system:admin`. Some stores read an empty tenant ID as every tenant, so check this before passing `claims.TenantID` on.
+
 ## Quotas
 
 Each tenant has a `Quota` that limits resource consumption:

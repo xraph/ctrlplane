@@ -3,6 +3,7 @@ package telemetry
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/xraph/ctrlplane/auth"
 	"github.com/xraph/ctrlplane/id"
@@ -33,14 +34,19 @@ func (s *service) PushMetrics(ctx context.Context, metrics []Metric) error {
 	return nil
 }
 
-// QueryMetrics returns metrics matching the query.
+// QueryMetrics returns the caller's own metrics matching the query.
 func (s *service) QueryMetrics(ctx context.Context, q MetricQuery) ([]Metric, error) {
+	claims, err := auth.RequireTenantScope(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query metrics: %w", err)
+	}
+
 	results, err := s.store.QueryMetrics(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("query metrics: %w", err)
 	}
 
-	return results, nil
+	return ownRows(claims, results, func(r Metric) string { return r.TenantID }), nil
 }
 
 // PushLogs ingests log entries.
@@ -52,14 +58,19 @@ func (s *service) PushLogs(ctx context.Context, logs []LogEntry) error {
 	return nil
 }
 
-// QueryLogs returns log entries matching the query.
+// QueryLogs returns the caller's own log entries matching the query.
 func (s *service) QueryLogs(ctx context.Context, q LogQuery) ([]LogEntry, error) {
+	claims, err := auth.RequireTenantScope(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query logs: %w", err)
+	}
+
 	results, err := s.store.QueryLogs(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("query logs: %w", err)
 	}
 
-	return results, nil
+	return ownRows(claims, results, func(r LogEntry) string { return r.TenantID }), nil
 }
 
 // PushTraces ingests trace spans.
@@ -71,14 +82,19 @@ func (s *service) PushTraces(ctx context.Context, traces []Trace) error {
 	return nil
 }
 
-// QueryTraces returns traces matching the query.
+// QueryTraces returns the caller's own traces matching the query.
 func (s *service) QueryTraces(ctx context.Context, q TraceQuery) ([]Trace, error) {
+	claims, err := auth.RequireTenantScope(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("query traces: %w", err)
+	}
+
 	results, err := s.store.QueryTraces(ctx, q)
 	if err != nil {
 		return nil, fmt.Errorf("query traces: %w", err)
 	}
 
-	return results, nil
+	return ownRows(claims, results, func(r Trace) string { return r.TenantID }), nil
 }
 
 // GetCurrentResources returns the latest resource snapshot for an instance.
@@ -132,4 +148,15 @@ func (s *service) GetDashboard(ctx context.Context, instanceID id.ID) (*Dashboar
 // RegisterCollector adds a custom telemetry collector.
 func (s *service) RegisterCollector(collector Collector) {
 	s.collectors = append(s.collectors, collector)
+}
+
+// ownRows keeps the rows stamped with the caller's tenant. The query types
+// carry no tenant, so the filter runs here and holds for every store. System
+// admins see all rows.
+func ownRows[T any](claims *auth.Claims, rows []T, tenantOf func(T) string) []T {
+	if claims.IsSystemAdmin() {
+		return rows
+	}
+
+	return slices.DeleteFunc(rows, func(r T) bool { return tenantOf(r) != claims.TenantID })
 }

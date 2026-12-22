@@ -29,6 +29,10 @@ func (a *API) getInstanceUsage(ctx forge.Context) error {
 		return forge.BadRequest("invalid instanceId")
 	}
 
+	if err := a.requireInstanceAccess(ctx.Request().Context(), instanceID); err != nil {
+		return err
+	}
+
 	sample, _ := a.cp.Metrics.Latest(instanceID)
 
 	return ctx.JSON(200, sample)
@@ -45,6 +49,10 @@ func (a *API) getInstanceUsageRange(ctx forge.Context) error {
 	instanceID, err := id.Parse(ctx.Param("instanceId"))
 	if err != nil {
 		return forge.BadRequest("invalid instanceId")
+	}
+
+	if err := a.requireInstanceAccess(ctx.Request().Context(), instanceID); err != nil {
+		return err
 	}
 
 	q, err := parseUsageRange(ctx)
@@ -69,6 +77,10 @@ func (a *API) streamInstanceUsage(ctx forge.Context, stream forge.Stream) error 
 	instanceID, err := id.Parse(ctx.Param("instanceId"))
 	if err != nil {
 		return forge.BadRequest("invalid instanceId")
+	}
+
+	if err := a.requireInstanceAccess(ctx.Request().Context(), instanceID); err != nil {
+		return err
 	}
 
 	_ = stream.SetRetry(3000)

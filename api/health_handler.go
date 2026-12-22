@@ -10,6 +10,10 @@ import (
 
 // configureHealthCheck handles POST /v1/instances/:instanceId/health/checks.
 func (a *API) configureHealthCheck(ctx forge.Context, req *ConfigureHealthCheckAPIRequest) (*health.HealthCheck, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	domainReq := health.ConfigureRequest{
 		InstanceID: req.InstanceID,
 		Name:       req.Name,

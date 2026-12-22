@@ -140,9 +140,9 @@ func (s *service) CreateTenant(ctx context.Context, req CreateTenantRequest) (*T
 	return tenant, nil
 }
 
-// GetTenant returns a tenant by ID.
+// GetTenant returns a tenant by ID to its own members and system admins.
 func (s *service) GetTenant(ctx context.Context, tenantID string) (*Tenant, error) {
-	_, err := auth.RequireClaims(ctx)
+	_, err := auth.RequireTenantAccess(ctx, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("get tenant: %w", err)
 	}
@@ -155,9 +155,9 @@ func (s *service) GetTenant(ctx context.Context, tenantID string) (*Tenant, erro
 	return tenant, nil
 }
 
-// GetTenantByExternalID returns a tenant by its ExternalID. Same auth
-// model as GetTenant — any authenticated caller may resolve a tenant
-// they hold the external key for; the upstream system that issued
+// GetTenantByExternalID returns a tenant by its ExternalID. Unlike
+// GetTenant, any authenticated caller may resolve a tenant they hold
+// the external key for; the upstream system that issued
 // the key is the gatekeeper.
 func (s *service) GetTenantByExternalID(ctx context.Context, externalID string) (*Tenant, error) {
 	_, err := auth.RequireClaims(ctx)
@@ -192,11 +192,16 @@ func (s *service) ListTenants(ctx context.Context, opts ListTenantsOptions) (*Te
 	return result, nil
 }
 
-// UpdateTenant modifies a tenant.
+// UpdateTenant modifies a tenant. Its own members may change the name and
+// metadata; only a system admin may change the plan.
 func (s *service) UpdateTenant(ctx context.Context, tenantID string, req UpdateTenantRequest) (*Tenant, error) {
-	_, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantAccess(ctx, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("update tenant: %w", err)
+	}
+
+	if req.Plan != nil && !claims.IsSystemAdmin() {
+		return nil, fmt.Errorf("update tenant: change plan: %w", ctrlplane.ErrForbidden)
 	}
 
 	tenant, err := s.store.GetTenant(ctx, tenantID)
@@ -314,9 +319,10 @@ func (s *service) DeleteTenant(ctx context.Context, tenantID string) error {
 	return nil
 }
 
-// GetQuota returns quota usage for a tenant.
+// GetQuota returns quota usage for a tenant to its own members and system
+// admins.
 func (s *service) GetQuota(ctx context.Context, tenantID string) (*QuotaUsage, error) {
-	_, err := auth.RequireClaims(ctx)
+	_, err := auth.RequireTenantAccess(ctx, tenantID)
 	if err != nil {
 		return nil, fmt.Errorf("get quota: %w", err)
 	}
@@ -539,11 +545,20 @@ func (s *service) TestProviderHealth(ctx context.Context, providerName string) (
 	}, nil
 }
 
-// QueryAuditLog queries the audit log.
+// QueryAuditLog queries the audit log. A tenant sees only its own entries;
+// a system admin sees any tenant, or all of them with no TenantID filter.
 func (s *service) QueryAuditLog(ctx context.Context, opts AuditQuery) (*AuditResult, error) {
-	_, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("query audit log: %w", err)
+	}
+
+	if !claims.IsSystemAdmin() {
+		if opts.TenantID != "" && opts.TenantID != claims.TenantID {
+			return nil, fmt.Errorf("query audit log: %w", ctrlplane.ErrForbidden)
+		}
+
+		opts.TenantID = claims.TenantID
 	}
 
 	result, err := s.store.QueryAuditLog(ctx, opts)

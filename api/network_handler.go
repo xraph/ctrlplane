@@ -10,6 +10,10 @@ import (
 
 // addDomain handles POST /v1/instances/:instanceId/domains.
 func (a *API) addDomain(ctx forge.Context, req *AddDomainAPIRequest) (*network.Domain, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	domainReq := network.AddDomainRequest{
 		InstanceID: req.InstanceID,
 		Hostname:   req.Hostname,
@@ -82,6 +86,10 @@ func toAddRouteRequest(req *AddRouteAPIRequest) network.AddRouteRequest {
 
 // addRoute handles POST /v1/instances/:instanceId/routes.
 func (a *API) addRoute(ctx forge.Context, req *AddRouteAPIRequest) (*network.Route, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	route, err := a.cp.Network.AddRoute(ctx.Context(), toAddRouteRequest(req))
 	if err != nil {
 		return nil, mapError(err)

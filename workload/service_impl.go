@@ -229,7 +229,7 @@ func validateServices(services []provider.ServiceSpec) error {
 
 // Get returns a Workload by ID, scoped to the caller's tenant.
 func (s *service) Get(ctx context.Context, workloadID id.ID) (*Workload, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get workload: %w", err)
 	}
@@ -245,7 +245,7 @@ func (s *service) Get(ctx context.Context, workloadID id.ID) (*Workload, error) 
 // GetBySlug looks up a workload by URL-safe slug within the
 // caller's tenant.
 func (s *service) GetBySlug(ctx context.Context, slug string) (*Workload, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get workload by slug: %w", err)
 	}
@@ -260,9 +260,10 @@ func (s *service) GetBySlug(ctx context.Context, slug string) (*Workload, error)
 
 // List returns all workloads visible to the caller. Empty
 // claims.TenantID is the cross-tenant convention used by admin
-// dashboards (matches the instance/deploy stores).
+// dashboards (matches the instance/deploy stores), so
+// RequireTenantScope only lets a system admin through without one.
 func (s *service) List(ctx context.Context, opts ListOptions) (*ListResult, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list workloads: %w", err)
 	}

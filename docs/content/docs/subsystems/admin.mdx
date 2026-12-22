@@ -21,7 +21,7 @@ tenant, err := cp.Admin.CreateTenant(ctx, admin.CreateTenantRequest{
 })
 ```
 
-Update a tenant's plan or metadata:
+Update a tenant's name, plan or metadata. Members of the tenant can change its name and metadata. Changing the plan needs `system:admin`:
 
 ```go
 tenant, err := cp.Admin.UpdateTenant(ctx, tenantID, admin.UpdateTenantRequest{
@@ -57,7 +57,7 @@ err := cp.Admin.SetQuota(ctx, tenantID, admin.Quota{
 })
 ```
 
-Check current usage against quotas:
+Check current usage against quotas. Members can read their own tenant's quota:
 
 ```go
 usage, err := cp.Admin.GetQuota(ctx, tenantID)
@@ -93,7 +93,7 @@ for _, p := range providers {
 
 ## Audit log
 
-Query the audit trail for a tenant:
+Query the audit trail for a tenant. Without `system:admin` the results are limited to the caller's own tenant:
 
 ```go
 result, err := cp.Admin.QueryAuditLog(ctx, admin.AuditQuery{

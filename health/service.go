@@ -42,6 +42,9 @@ type Service interface {
 	// consumer. Cross-process consumers should still use the
 	// event.Bus events (HealthCheckPassed/Failed) which remain
 	// published unconditionally.
+	//
+	// Watch does not check who is asking: callers must first confirm
+	// that the instance belongs to them.
 	Watch(ctx context.Context, instanceID id.ID) (<-chan *HealthResult, error)
 }
 

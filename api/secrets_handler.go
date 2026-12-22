@@ -10,6 +10,10 @@ import (
 
 // setSecret handles POST /v1/instances/:instanceId/secrets.
 func (a *API) setSecret(ctx forge.Context, req *SetSecretAPIRequest) (*secrets.Secret, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	domainReq := secrets.SetRequest{
 		InstanceID: req.InstanceID,
 		Key:        req.Key,

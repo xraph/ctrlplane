@@ -10,7 +10,8 @@ type Service interface {
 	// CreateTenant creates a new tenant.
 	CreateTenant(ctx context.Context, req CreateTenantRequest) (*Tenant, error)
 
-	// GetTenant returns a tenant by ID.
+	// GetTenant returns a tenant by ID. Callers outside the tenant need
+	// system:admin.
 	GetTenant(ctx context.Context, tenantID string) (*Tenant, error)
 
 	// GetTenantByExternalID returns a tenant by its ExternalID — the
@@ -22,7 +23,8 @@ type Service interface {
 	// ListTenants returns tenants with optional filtering.
 	ListTenants(ctx context.Context, opts ListTenantsOptions) (*TenantListResult, error)
 
-	// UpdateTenant modifies a tenant.
+	// UpdateTenant modifies a tenant. Callers outside the tenant need
+	// system:admin, and so does any request that sets Plan.
 	UpdateTenant(ctx context.Context, tenantID string, req UpdateTenantRequest) (*Tenant, error)
 
 	// SuspendTenant suspends a tenant with a reason.
@@ -34,7 +36,8 @@ type Service interface {
 	// DeleteTenant removes a tenant.
 	DeleteTenant(ctx context.Context, tenantID string) error
 
-	// GetQuota returns quota usage for a tenant.
+	// GetQuota returns quota usage for a tenant. Callers outside the
+	// tenant need system:admin.
 	GetQuota(ctx context.Context, tenantID string) (*QuotaUsage, error)
 
 	// SetQuota updates quota limits for a tenant.
@@ -49,7 +52,8 @@ type Service interface {
 	// TestProviderHealth runs a health check against a specific provider.
 	TestProviderHealth(ctx context.Context, providerName string) (*ProviderHealthResult, error)
 
-	// QueryAuditLog queries the audit log.
+	// QueryAuditLog queries the audit log. Without system:admin the query
+	// is limited to the caller's own tenant, and naming another is refused.
 	QueryAuditLog(ctx context.Context, opts AuditQuery) (*AuditResult, error)
 }
 

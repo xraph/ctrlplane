@@ -30,6 +30,10 @@ func (a *API) streamInstanceHealth(ctx forge.Context, stream forge.Stream) error
 		return forge.BadRequest("invalid instanceId")
 	}
 
+	if err := a.requireInstanceAccess(ctx.Request().Context(), instanceID); err != nil {
+		return err
+	}
+
 	_ = stream.SetRetry(3000) // 3s reconnect on disconnect
 
 	ch, err := a.cp.Health.Watch(ctx.Request().Context(), instanceID)

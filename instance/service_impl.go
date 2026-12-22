@@ -334,7 +334,7 @@ func renderSource(ctx context.Context, inst *Instance, source provider.Deploymen
 
 // Get returns an instance by ID, scoped to the caller's tenant.
 func (s *service) Get(ctx context.Context, instanceID id.ID) (*Instance, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get instance: %w", err)
 	}
@@ -351,7 +351,7 @@ func (s *service) Get(ctx context.Context, instanceID id.ID) (*Instance, error) 
 // Surfaces ctrlplane.ErrNotFound (wrapped) when nothing matches so
 // callers can use errors.Is to branch.
 func (s *service) GetBySlug(ctx context.Context, slug string) (*Instance, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("get instance by slug: %w", err)
 	}
@@ -366,7 +366,7 @@ func (s *service) GetBySlug(ctx context.Context, slug string) (*Instance, error)
 
 // List returns instances for the current tenant with optional filtering.
 func (s *service) List(ctx context.Context, opts ListOptions) (*ListResult, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list instances: %w", err)
 	}
@@ -852,7 +852,7 @@ func slugify(name string) string {
 // provider. Caller closes the returned ReadCloser to stop. Honours
 // Follow / Since / Tail in the LogsOptions.
 func (s *service) Logs(ctx context.Context, instanceID id.ID, opts LogsOptions) (io.ReadCloser, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("logs: %w", err)
 	}
@@ -892,7 +892,7 @@ func (s *service) Logs(ctx context.Context, instanceID id.ID, opts LogsOptions) 
 // collapse to a zero-valued usage so the metrics poller doesn't
 // treat container-restart windows as failures.
 func (s *service) Resources(ctx context.Context, instanceID id.ID) (*provider.ResourceUsage, error) {
-	claims, err := auth.RequireClaims(ctx)
+	claims, err := auth.RequireTenantScope(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("resources: %w", err)
 	}
