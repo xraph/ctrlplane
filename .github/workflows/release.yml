@@ -19,7 +19,7 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
     env:
-      GOTOOLCHAIN: go1.26.9
+      GOTOOLCHAIN: go1.26.12
       GOWORK: "off"
 
     steps:
