@@ -18,7 +18,20 @@ These calls checked that the caller was signed in, or checked nothing, but not t
 - The tenant in the claims must be the Ctrlplane tenant ID. If your `auth.Provider` puts an external organization ID there, members can no longer call `GetTenant` or `GetQuota` for themselves. Resolve the tenant with `GetTenantByExternalID` first, or call as a system admin.
 - Set `TenantID` on the telemetry you push. Rows without it are visible to system admins only.
 - Code that calls the telemetry queries from a background job must put claims in the context.
+- `api.API.RegisterRoutes` and `extension.Extension.RegisterRoutes` return an error. Check it, or a route that cannot be registered goes unnoticed. `api.API.Handler` has no error to return and panics instead.
+- `CreateInstanceRequest`, `UpdateInstanceRequest`, `ScaleInstanceRequest`, `CreateTenantAPIRequest`, `UpdateTenantAPIRequest`, `SetQuotaAPIRequest` and `QueryAuditLogAPIRequest` in `api` no longer embed the service request. Go code that builds them sets the fields directly.
+- Check the quota of any tenant that had it set through `PUT /v1/admin/tenants/{id}/quota`: every limit was saved as `0`. Send the quota again to repair it.
 
 ### Added
 
 - `auth.RequireTenantScope` and `auth.RequireTenantAccess`, the checks used above.
+
+### Fixed
+
+- HTTP: seven routes ignored their JSON body, because Forge does not bind a body into an embedded struct.
+  - `POST /v1/admin/tenants` and `POST /v1/instances` always returned 400.
+  - `PATCH /v1/admin/tenants/{id}`, `PATCH /v1/instances/{id}` and `POST /v1/instances/{id}/scale` reported success and changed nothing.
+  - `PUT /v1/admin/tenants/{id}/quota` saved every limit as `0`.
+  - `POST /v1/admin/audit` ignored its filter.
+- HTTP: eight list routes were never registered and returned 404 or 405. They are `/v1/admin/providers` and, under `/v1/instances/{id}`, `/health/checks`, `/domains`, `/routes`, `/secrets`, `/metrics`, `/logs` and `/traces`. The instance lists return 404 for another tenant's instance, and `/v1/admin/providers` needs `system:admin`.
+- A route that Forge refuses to register is now an error at startup. Before, the error was discarded and the route was missing.

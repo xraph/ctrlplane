@@ -1,11 +1,14 @@
 package api
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/xraph/forge"
 
+	ctrlplane "github.com/xraph/ctrlplane"
 	"github.com/xraph/ctrlplane/admin"
+	"github.com/xraph/ctrlplane/auth"
 )
 
 // systemStats handles GET /v1/admin/stats.
@@ -18,19 +21,29 @@ func (a *API) systemStats(ctx forge.Context, _ *EmptyRequest) (*admin.SystemStat
 	return stats, nil
 }
 
-// listProviders handles GET /v1/admin/providers.
-func (a *API) listProviders(ctx forge.Context, _ *EmptyRequest) ([]admin.ProviderStatus, error) {
+// listProviders handles GET /v1/admin/providers. It is for system admins: a
+// provider key can name one tenant's cloud connection.
+func (a *API) listProviders(ctx forge.Context, _ *EmptyRequest) (*[]admin.ProviderStatus, error) {
+	claims, err := auth.RequireClaims(ctx.Context())
+	if err != nil {
+		return nil, mapError(err)
+	}
+
+	if !claims.IsSystemAdmin() {
+		return nil, mapError(fmt.Errorf("list providers: %w", ctrlplane.ErrForbidden))
+	}
+
 	providers, err := a.cp.Admin.ListProviders(ctx.Context())
 	if err != nil {
 		return nil, mapError(err)
 	}
 
-	return providers, nil
+	return list(providers), nil
 }
 
 // createTenant handles POST /v1/admin/tenants.
 func (a *API) createTenant(ctx forge.Context, req *CreateTenantAPIRequest) (*admin.Tenant, error) {
-	tenant, err := a.cp.Admin.CreateTenant(ctx.Context(), req.CreateTenantRequest)
+	tenant, err := a.cp.Admin.CreateTenant(ctx.Context(), admin.CreateTenantRequest(*req))
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -72,9 +85,18 @@ func (a *API) getTenant(ctx forge.Context, req *TenantPathRequest) (*admin.Tenan
 	return tenant, nil
 }
 
+// toUpdateTenantRequest maps the HTTP DTO onto the service request.
+func toUpdateTenantRequest(req *UpdateTenantAPIRequest) admin.UpdateTenantRequest {
+	return admin.UpdateTenantRequest{
+		Name:     req.Name,
+		Plan:     req.Plan,
+		Metadata: req.Metadata,
+	}
+}
+
 // updateTenant handles PATCH /v1/admin/tenants/:tenantId.
 func (a *API) updateTenant(ctx forge.Context, req *UpdateTenantAPIRequest) (*admin.Tenant, error) {
-	tenant, err := a.cp.Admin.UpdateTenant(ctx.Context(), req.TenantID, req.UpdateTenantRequest)
+	tenant, err := a.cp.Admin.UpdateTenant(ctx.Context(), req.TenantID, toUpdateTenantRequest(req))
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -128,9 +150,21 @@ func (a *API) getQuota(ctx forge.Context, req *TenantPathRequest) (*admin.QuotaU
 	return usage, nil
 }
 
+// toQuota maps the HTTP DTO onto the quota it sets.
+func toQuota(req *SetQuotaAPIRequest) admin.Quota {
+	return admin.Quota{
+		MaxInstances: req.MaxInstances,
+		MaxCPUMillis: req.MaxCPUMillis,
+		MaxMemoryMB:  req.MaxMemoryMB,
+		MaxDiskMB:    req.MaxDiskMB,
+		MaxDomains:   req.MaxDomains,
+		MaxSecrets:   req.MaxSecrets,
+	}
+}
+
 // setQuota handles PUT /v1/admin/tenants/:tenantId/quota.
 func (a *API) setQuota(ctx forge.Context, req *SetQuotaAPIRequest) (*admin.Tenant, error) {
-	if err := a.cp.Admin.SetQuota(ctx.Context(), req.TenantID, req.Quota); err != nil {
+	if err := a.cp.Admin.SetQuota(ctx.Context(), req.TenantID, toQuota(req)); err != nil {
 		return nil, mapError(err)
 	}
 
@@ -142,7 +176,7 @@ func (a *API) setQuota(ctx forge.Context, req *SetQuotaAPIRequest) (*admin.Tenan
 
 // queryAuditLog handles POST /v1/admin/audit.
 func (a *API) queryAuditLog(ctx forge.Context, req *QueryAuditLogAPIRequest) (*admin.AuditResult, error) {
-	result, err := a.cp.Admin.QueryAuditLog(ctx.Context(), req.AuditQuery)
+	result, err := a.cp.Admin.QueryAuditLog(ctx.Context(), admin.AuditQuery(*req))
 	if err != nil {
 		return nil, mapError(err)
 	}

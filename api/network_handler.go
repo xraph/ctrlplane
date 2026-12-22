@@ -32,13 +32,17 @@ func (a *API) addDomain(ctx forge.Context, req *AddDomainAPIRequest) (*network.D
 }
 
 // listDomains handles GET /v1/instances/:instanceId/domains.
-func (a *API) listDomains(ctx forge.Context, req *ListDomainsRequest) ([]network.Domain, error) {
+func (a *API) listDomains(ctx forge.Context, req *ListDomainsRequest) (*[]network.Domain, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	domains, err := a.cp.Network.ListDomains(ctx.Context(), req.InstanceID)
 	if err != nil {
 		return nil, mapError(err)
 	}
 
-	return domains, nil
+	return list(domains), nil
 }
 
 // verifyDomain handles POST /v1/domains/:domainID/verify.
@@ -102,13 +106,17 @@ func (a *API) addRoute(ctx forge.Context, req *AddRouteAPIRequest) (*network.Rou
 }
 
 // listRoutes handles GET /v1/instances/:instanceId/routes.
-func (a *API) listRoutes(ctx forge.Context, req *ListRoutesRequest) ([]network.Route, error) {
+func (a *API) listRoutes(ctx forge.Context, req *ListRoutesRequest) (*[]network.Route, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	routes, err := a.cp.Network.ListRoutes(ctx.Context(), req.InstanceID)
 	if err != nil {
 		return nil, mapError(err)
 	}
 
-	return routes, nil
+	return list(routes), nil
 }
 
 // toUpdateRouteRequest maps the HTTP DTO onto the service request. Every

@@ -174,7 +174,9 @@ func (e *Extension) Init(fapp forge.App) error {
 			basePath = "/ctrlplane"
 		}
 
-		e.api.RegisterRoutes(fapp.Router().Group(basePath))
+		if err := e.api.RegisterRoutes(fapp.Router().Group(basePath)); err != nil {
+			return fmt.Errorf("ctrlplane: %w", err)
+		}
 	}
 
 	return nil
@@ -258,9 +260,10 @@ func (e *Extension) Health(ctx context.Context) error {
 
 // RegisterRoutes registers all ctrlplane API routes into a Forge router
 // with full OpenAPI metadata. Use this for Forge extension integration
-// where the parent app owns the router.
-func (e *Extension) RegisterRoutes(router forge.Router) {
-	e.api.RegisterRoutes(router)
+// where the parent app owns the router. The error names every route that
+// could not be registered.
+func (e *Extension) RegisterRoutes(router forge.Router) error {
+	return e.api.RegisterRoutes(router)
 }
 
 // --- Store Resolution ---

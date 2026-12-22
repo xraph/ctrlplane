@@ -16,6 +16,7 @@ import (
 	"github.com/xraph/ctrlplane/id"
 	"github.com/xraph/ctrlplane/instance"
 	"github.com/xraph/ctrlplane/metrics"
+	"github.com/xraph/ctrlplane/provider"
 	"github.com/xraph/ctrlplane/store/memory"
 )
 
@@ -67,15 +68,30 @@ func (reportingHealth) Watch(_ context.Context, instanceID id.ID) (<-chan *healt
 	return ch, nil
 }
 
+// fakeProvider accepts every provision and scale call.
+type fakeProvider struct{ provider.Provider }
+
+func (fakeProvider) Info() provider.ProviderInfo { return provider.ProviderInfo{Name: "fake"} }
+
+func (fakeProvider) Capabilities() []provider.Capability { return nil }
+
+func (fakeProvider) Provision(context.Context, provider.ProvisionRequest) (*provider.ProvisionResult, error) {
+	return &provider.ProvisionResult{ProviderRef: "fake"}, nil
+}
+
+func (fakeProvider) Scale(context.Context, id.ID, provider.ResourceSpec) error { return nil }
+
 type accessFixture struct {
 	handler http.Handler
 	store   *memory.Store
 	owner   *admin.Tenant
+	other   *admin.Tenant
 	inst    *instance.Instance
 }
 
 // newAccessFixture seeds an owner tenant with one instance and signs in
-// three callers: "owner", "other" (a different tenant) and "admin".
+// four callers: "owner", "other" (a different tenant), "stray" (signed in
+// but in no tenant) and "admin".
 func newAccessFixture(t *testing.T) *accessFixture {
 	t.Helper()
 
@@ -89,14 +105,22 @@ func newAccessFixture(t *testing.T) *accessFixture {
 		}
 	}
 
-	inst := &instance.Instance{Entity: ctrlplane.NewEntity(id.PrefixInstance), TenantID: owner.ID.String(), Name: "web", Slug: "web"}
+	inst := &instance.Instance{
+		Entity:       ctrlplane.NewEntity(id.PrefixInstance),
+		TenantID:     owner.ID.String(),
+		Name:         "web",
+		Slug:         "web",
+		ProviderName: "fake",
+		Services:     []provider.ServiceSpec{{Name: "web", Image: "web:1", Resources: provider.ResourceSpec{CPUMillis: 100, MemoryMB: 128, Replicas: 1}}},
+	}
 	if err := s.Insert(t.Context(), inst); err != nil {
 		t.Fatal(err)
 	}
 
-	cp, err := app.New(app.WithStore(s), app.WithAuth(&tokenAuth{claims: map[string]*auth.Claims{
+	cp, err := app.New(app.WithStore(s), app.WithProvider("fake", fakeProvider{}), app.WithDefaultProvider("fake"), app.WithAuth(&tokenAuth{claims: map[string]*auth.Claims{
 		"owner": {SubjectID: "alice", TenantID: owner.ID.String()},
 		"other": {SubjectID: "mallory", TenantID: other.ID.String()},
+		"stray": {SubjectID: "eve"},
 		"admin": {SubjectID: "root", Roles: []string{"system:admin"}},
 	}}))
 	if err != nil {
@@ -106,7 +130,7 @@ func newAccessFixture(t *testing.T) *accessFixture {
 	cp.Metrics = sampledMetrics{}
 	cp.Health = reportingHealth{cp.Health}
 
-	return &accessFixture{handler: New(cp, nil).Handler(), store: s, owner: owner, inst: inst}
+	return &accessFixture{handler: New(cp, nil).Handler(), store: s, owner: owner, other: other, inst: inst}
 }
 
 func (f *accessFixture) do(t *testing.T, caller, method, path, body string) *httptest.ResponseRecorder {
@@ -126,8 +150,6 @@ func (f *accessFixture) do(t *testing.T, caller, method, path, body string) *htt
 	return res
 }
 
-// Plan changes are covered in the admin package: the PATCH body does not
-// reach the service yet, so over HTTP only the refusal can be observed.
 func TestTenantRoutesRefuseOtherTenants(t *testing.T) {
 	f := newAccessFixture(t)
 

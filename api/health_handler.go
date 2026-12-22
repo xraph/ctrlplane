@@ -46,13 +46,17 @@ func (a *API) getInstanceHealth(ctx forge.Context, req *GetInstanceHealthRequest
 }
 
 // listHealthChecks handles GET /v1/instances/:instanceId/health/checks.
-func (a *API) listHealthChecks(ctx forge.Context, req *ListHealthChecksRequest) ([]health.HealthCheck, error) {
+func (a *API) listHealthChecks(ctx forge.Context, req *ListHealthChecksRequest) (*[]health.HealthCheck, error) {
+	if err := a.requireInstanceAccess(ctx.Context(), req.InstanceID); err != nil {
+		return nil, err
+	}
+
 	checks, err := a.cp.Health.ListChecks(ctx.Context(), req.InstanceID)
 	if err != nil {
 		return nil, mapError(err)
 	}
 
-	return checks, nil
+	return list(checks), nil
 }
 
 // runHealthCheck handles POST /v1/health/checks/:checkID/run.

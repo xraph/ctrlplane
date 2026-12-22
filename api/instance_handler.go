@@ -8,9 +8,30 @@ import (
 	"github.com/xraph/ctrlplane/instance"
 )
 
+// toCreateInstanceRequest maps the HTTP DTO onto the service request.
+func toCreateInstanceRequest(req *CreateInstanceRequest) instance.CreateRequest {
+	out := instance.CreateRequest{
+		Name:           req.Name,
+		DatacenterID:   req.DatacenterID,
+		ProviderName:   req.ProviderName,
+		Region:         req.Region,
+		Kind:           req.Kind,
+		Services:       req.Services,
+		Labels:         req.Labels,
+		Variables:      req.Variables,
+		VariableValues: req.VariableValues,
+	}
+
+	if req.Source != nil {
+		out.Source = *req.Source
+	}
+
+	return out
+}
+
 // createInstance handles POST /v1/instances.
 func (a *API) createInstance(ctx forge.Context, req *CreateInstanceRequest) (*instance.Instance, error) {
-	inst, err := a.cp.Instances.Create(ctx.Context(), req.CreateRequest)
+	inst, err := a.cp.Instances.Create(ctx.Context(), toCreateInstanceRequest(req))
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -54,9 +75,18 @@ func (a *API) getInstance(ctx forge.Context, req *GetInstanceRequest) (*instance
 	return inst, nil
 }
 
+// toUpdateInstanceRequest maps the HTTP DTO onto the service request.
+func toUpdateInstanceRequest(req *UpdateInstanceRequest) instance.UpdateRequest {
+	return instance.UpdateRequest{
+		Name:     req.Name,
+		Services: req.Services,
+		Labels:   req.Labels,
+	}
+}
+
 // updateInstance handles PATCH /v1/instances/:instanceId.
 func (a *API) updateInstance(ctx forge.Context, req *UpdateInstanceRequest) (*instance.Instance, error) {
-	inst, err := a.cp.Instances.Update(ctx.Context(), req.InstanceID, req.UpdateRequest)
+	inst, err := a.cp.Instances.Update(ctx.Context(), req.InstanceID, toUpdateInstanceRequest(req))
 	if err != nil {
 		return nil, mapError(err)
 	}
@@ -112,9 +142,18 @@ func (a *API) restartInstance(ctx forge.Context, req *InstanceActionRequest) (*i
 	return nil, nil
 }
 
+// toScaleRequest maps the HTTP DTO onto the service request.
+func toScaleRequest(req *ScaleInstanceRequest) instance.ScaleRequest {
+	return instance.ScaleRequest{
+		CPUMillis: req.CPUMillis,
+		MemoryMB:  req.MemoryMB,
+		Replicas:  req.Replicas,
+	}
+}
+
 // scaleInstance handles POST /v1/instances/:instanceId/scale.
 func (a *API) scaleInstance(ctx forge.Context, req *ScaleInstanceRequest) (*instance.Instance, error) {
-	if err := a.cp.Instances.Scale(ctx.Context(), req.InstanceID, req.ScaleRequest); err != nil {
+	if err := a.cp.Instances.Scale(ctx.Context(), req.InstanceID, toScaleRequest(req)); err != nil {
 		return nil, mapError(err)
 	}
 
