@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -318,6 +319,83 @@ func TestWriterExclusionOpenPoolAndPreparedStatementRefuse(t *testing.T) {
 	}
 }
 
+// PostgreSQL lists autovacuum workers in pg_stat_activity with the database they
+// are cleaning. They are not clients: waiting for drained sessions must not refuse
+// because one is running, and must still refuse every client that is.
+func TestWriterExclusionAutovacuumWorkerIsNotAClient(t *testing.T) {
+	for _, visibility := range []string{"restricted", "stats_reader"} {
+		t.Run(visibility, func(t *testing.T) {
+			f := newExclusionFixture(t)
+			// Without this grant PostgreSQL hides backend_type of other sessions,
+			// of clients as well as workers, from the cutover role.
+			if visibility == "stats_reader" {
+				exclusionExec(t, f.root, "GRANT pg_read_all_stats TO "+f.owner)
+			}
+
+			legacy := f.openRole(f.legacy, true)
+			exclusionExec(t, legacy, "SELECT 1")
+
+			// Disabled logins pass the role check, so only the session check is left
+			// to notice the client that is still connected.
+			for _, role := range f.policy.ExcludedRoles {
+				exclusionExec(t, f.root, "ALTER ROLE "+role+" NOLOGIN")
+			}
+
+			worker := f.holdAutovacuumWorker()
+
+			before, acl := f.snapshot(), f.aclSnapshot()
+
+			_, err := f.activate(t.Context(), f.activation())
+			if err == nil || !strings.Contains(err.Error(), "authority cutover requires drained clients") {
+				t.Fatal("open client did not refuse the cutover while autovacuum ran", err)
+			}
+
+			f.unchanged(before)
+
+			if f.aclSnapshot() != acl {
+				t.Fatal("refused activation changed grants")
+			}
+
+			waitCtx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+			err = waitForExclusionSessionDrain(waitCtx, f)
+
+			cancel()
+
+			if !errors.Is(err, context.DeadlineExceeded) {
+				t.Fatal("expected session drain to wait for the open client", err)
+			}
+
+			// Cancellation may discard the session with SET ROLE. Reestablish it.
+			exclusionExec(t, f.admin, "SET ROLE "+f.owner)
+			f.drain()
+
+			waitCtx, cancel = context.WithTimeout(t.Context(), 2*time.Second)
+			err = waitForExclusionSessionDrain(waitCtx, f)
+
+			cancel()
+
+			if err != nil {
+				t.Fatal("autovacuum worker counted as an undrained client", err)
+			}
+
+			if got := f.autovacuumWorker(); got != worker {
+				t.Fatal("autovacuum worker ended before the cutover", worker, got)
+			}
+
+			if _, err = f.activate(t.Context(), f.activation()); err != nil {
+				t.Fatal("autovacuum worker refused a drained cutover", err)
+			}
+
+			// The cutover's table locks cancel the vacuum. A finished one would
+			// mean the worker may have left before the session check ran.
+			var finished bool
+			if err = pgdriver.Unwrap(f.admin.DB()).NewRaw("SELECT last_autovacuum IS NOT NULL FROM pg_catalog.pg_stat_user_tables WHERE relname='cp_audit_entries'").Scan(t.Context(), &finished); err != nil || finished {
+				t.Fatal("autovacuum finished before the cutover", err)
+			}
+		})
+	}
+}
+
 func TestWriterExclusionAdministrativeDeadline(t *testing.T) {
 	f := newExclusionFixture(t)
 	f.drain()
@@ -394,13 +472,14 @@ func TestWriterExclusionAdministrativeDeadline(t *testing.T) {
 	}
 }
 
+// waitForExclusionSessionDrain uses the cutover's own rule for what is a session.
 func waitForExclusionSessionDrain(ctx context.Context, f *exclusionFixture) error {
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
 
 	for {
 		var active bool
-		if err := pgdriver.Unwrap(f.admin.DB()).NewRaw("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid())").Scan(ctx, &active); err != nil {
+		if err := pgdriver.Unwrap(f.admin.DB()).NewRaw("SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND NOT (usesysid IS NULL AND COALESCE(backend_type,'autovacuum worker')='autovacuum worker'))").Scan(ctx, &active); err != nil {
 			return err
 		}
 

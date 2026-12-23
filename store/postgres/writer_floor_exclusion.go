@@ -138,9 +138,15 @@ BEGIN
             RAISE EXCEPTION 'excluded principal must be disabled and have no memberships: %',principal;
         END IF;
     END LOOP;
+    -- An autovacuum worker is not a client, so it may stay. Clients, their parallel
+    -- workers, walsenders, replication and extension workers all have a usesysid; an
+    -- autovacuum worker has none. backend_type alone cannot decide: it reads NULL for
+    -- other sessions unless the owner has pg_read_all_stats, and comparing that NULL
+    -- would let real clients through. When it is readable it must agree.
     IF current_setting('max_prepared_transactions') <> '0'
       OR EXISTS (SELECT 1 FROM pg_catalog.pg_prepared_xacts WHERE database=current_database())
-      OR EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()) THEN
+      OR EXISTS (SELECT 1 FROM pg_catalog.pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()
+        AND NOT (usesysid IS NULL AND COALESCE(backend_type,'autovacuum worker')='autovacuum worker')) THEN
         RAISE EXCEPTION 'authority cutover requires drained clients and disabled prepared transactions';
     END IF;
     IF EXISTS (SELECT 1 FROM pg_catalog.pg_namespace WHERE nspname<>'public' AND nspname<>'information_schema' AND nspname !~ '^pg_')

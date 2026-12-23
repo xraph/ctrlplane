@@ -241,6 +241,68 @@ func (f *exclusionFixture) drain() {
 	}
 }
 
+// holdAutovacuumWorker makes a real autovacuum worker run in the fixture database
+// long enough to overlap a cutover, and returns its pid. The throttled table keeps
+// it busy for many seconds; the cluster only wakes its launcher more often.
+func (f *exclusionFixture) holdAutovacuumWorker() int {
+	f.t.Helper()
+
+	root := pgdriver.Unwrap(f.root.DB())
+
+	// ALTER SYSTEM is cluster-wide, so put back any earlier override.
+	var previous string
+	if err := root.NewRaw("SELECT COALESCE((SELECT setting FROM pg_catalog.pg_file_settings WHERE name='autovacuum_naptime' AND sourcefile LIKE '%postgresql.auto.conf'),'')").Scan(f.t.Context(), &previous); err != nil {
+		f.t.Fatal(err)
+	}
+
+	restore := "ALTER SYSTEM RESET autovacuum_naptime"
+	if previous != "" {
+		restore = "ALTER SYSTEM SET autovacuum_naptime='" + strings.ReplaceAll(previous, "'", "''") + "'"
+	}
+
+	f.t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		for _, query := range []string{restore, "SELECT pg_reload_conf()"} {
+			if _, err := root.Exec(ctx, query); err != nil {
+				f.t.Error(err)
+			}
+		}
+	})
+	exclusionExec(f.t, f.root, "ALTER SYSTEM SET autovacuum_naptime='1s'")
+	exclusionExec(f.t, f.root, "SELECT pg_reload_conf()")
+
+	exclusionExec(f.t, f.admin, "ALTER TABLE public.cp_audit_entries SET (autovacuum_vacuum_threshold=0,autovacuum_vacuum_scale_factor=0,autovacuum_vacuum_cost_delay=100,autovacuum_vacuum_cost_limit=1)")
+	exclusionExec(f.t, f.admin, "INSERT INTO public.cp_audit_entries(tenant_id,actor_id,action) SELECT 'autovacuum',repeat('x',1000),'fixture' FROM generate_series(1,4000)")
+	exclusionExec(f.t, f.admin, "DELETE FROM public.cp_audit_entries WHERE tenant_id='autovacuum'")
+	// An idle session may otherwise report its dead rows only after ten seconds.
+	exclusionExec(f.t, f.admin, "SELECT pg_stat_force_next_flush()")
+
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if pid := f.autovacuumWorker(); pid != 0 {
+			return pid
+		}
+	}
+
+	f.t.Fatal("no autovacuum worker reached the fixture database")
+
+	return 0
+}
+
+// autovacuumWorker returns the pid of the worker vacuuming the throttled table, or
+// zero. Only the cluster administrator can see what kind of process a session is.
+func (f *exclusionFixture) autovacuumWorker() int {
+	f.t.Helper()
+
+	var pid int
+	if err := pgdriver.Unwrap(f.root.DB()).NewRaw("SELECT COALESCE(max(pid),0) FROM pg_catalog.pg_stat_activity WHERE datname=$1 AND backend_type='autovacuum worker' AND query LIKE 'autovacuum: VACUUM%public.cp_audit_entries%'", f.database).Scan(f.t.Context(), &pid); err != nil {
+		f.t.Fatal(err)
+	}
+
+	return pid
+}
+
 func (f *exclusionFixture) activation() managed.WriterFloorActivation {
 	return managed.WriterFloorActivation{Schema: managed.WriterFloorSchema, AuthorityID: "exclusion-test", MinimumProtocol: "1", Epoch: "1", ActivationID: id.New(managed.PrefixOperation)}
 }

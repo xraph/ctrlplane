@@ -631,6 +631,8 @@ must first close admission, disable those logins and drain their sessions. Activ
 checks the roles, sessions and catalog, then revokes table, column, sequence, routine,
 schema, database and default privileges before updating the floor and history.
 Any refusal rolls back both the privilege changes and the floor update.
+Every other session in the database refuses activation, except a PostgreSQL
+autovacuum worker, which is not a client.
 
 The exclusion administrator grants no replacement writer access. Core support for
 floor 1 does not certify your assembled host. You still need the launcher admission
