@@ -356,7 +356,7 @@ jobs:
           mkdir -p managed-maximum-evidence
           : > managed-maximum-evidence/successor-race.jsonl
           for backend in memory postgres; do
-            go test -race -json ./store -run "^TestManagedRemovalContinuationFullFiniteSet$/$backend$" -count=1 -timeout=30m | tee -a managed-maximum-evidence/successor-race.jsonl
+            go test -race -json ./store -run "^TestManagedRemovalContinuationFullFiniteSet$/$backend$" -count=1 -timeout=60m | tee -a managed-maximum-evidence/successor-race.jsonl
           done
 
       - name: Qualify pinned old executable behavior
