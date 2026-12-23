@@ -40,3 +40,4 @@ These calls checked that the caller was signed in, or checked nothing, but not t
   - `POST /v1/admin/audit` ignored its filter.
 - HTTP: eight list routes were never registered and returned 404 or 405. They are `/v1/admin/providers` and, under `/v1/instances/{id}`, `/health/checks`, `/domains`, `/routes`, `/secrets`, `/metrics`, `/logs` and `/traces`. The instance lists return 404 for another tenant's instance, and `/v1/admin/providers` needs `system:admin`.
 - A route that Forge refuses to register is now an error at startup. Before, the error was discarded and the route was missing.
+- `store/postgres`: activation through `NewWriterFloorExclusionAdmin` no longer refuses because a Postgres autovacuum worker is running in the database. Any other open session still refuses it.

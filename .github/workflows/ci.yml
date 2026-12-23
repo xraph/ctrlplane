@@ -252,6 +252,7 @@ jobs:
               "TestWriterExclusionRejectsUnsafeRoles",
               "TestWriterExclusionCatalogDrift",
               "TestWriterExclusionOpenPoolAndPreparedStatementRefuse",
+              "TestWriterExclusionAutovacuumWorkerIsNotAClient",
               "TestWriterExclusionAdministrativeDeadline",
               "TestWriterExclusionHistoryAndPositiveProtocolRemainClosed",
               "TestWriterExclusionLegacyInstallationRemainsOptional",
@@ -262,7 +263,7 @@ jobs:
           packages = {row.get("Package") for row in rows if row.get("Action") == "pass" and not row.get("Test")}
           audit = {"required_parent_tests": sorted(expected), "passed_parent_tests": sorted(parents), "packages": sorted(packages), "skipped_or_failed": refused}
           (base / "writer-exclusion-coverage-audit.json").write_text(json.dumps(audit, indent=2) + "\n")
-          if len(expected) != 12 or len(parents) != 12 or set(parents) != expected or packages != {package} or refused:
+          if len(expected) != 13 or len(parents) != 13 or set(parents) != expected or packages != {package} or refused:
               raise SystemExit("Incomplete writer exclusion qualification")
           PYCODE
 
