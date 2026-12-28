@@ -16,21 +16,21 @@
     "fumadocs-mdx": "14.3.2",
     "fumadocs-ui": "16.8.5",
     "lucide-react": "^0.564.0",
-    "next": "16.4.5",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "tailwind-merge": "^3.4.1"
+    "next": "16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.18",
-    "@types/mdx": "^2.0.13",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
     "@types/node": "^25.2.1",
-    "@types/react": "^19.2.13",
-    "@types/react-dom": "^19.2.3",
-    "postcss": "^8.5.29",
-    "tailwindcss": "^4.1.18",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "@biomejs/biome": "^2.4.1"
+    "@biomejs/biome": "^2.6.12"
   },
   "packageManager": "pnpm@10.34.6",
   "pnpm": {
